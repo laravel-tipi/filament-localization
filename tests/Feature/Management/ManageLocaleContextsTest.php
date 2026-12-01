@@ -4,11 +4,19 @@ declare(strict_types=1);
 
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
 use Tipi\Localization\Actions\CreateLocaleContext;
+use Tipi\Localization\Actions\UpdateLocaleContext;
 use Tipi\Localization\Data\CreateLocaleContextData;
+use Tipi\Localization\Data\UpdateLocaleContextData;
 use Tipi\Localization\Facades\Localization;
 use Tipi\Localization\Filament\Pages\ManageLocaleContexts;
+use Tipi\Localization\LocaleContexts;
+use Tipi\Localization\Models\LocaleContext;
+use Tipi\Localization\Policies\LocaleContextPolicy;
 
 beforeEach(function (): void {
     Filament::setCurrentPanel('admin');
@@ -43,12 +51,12 @@ describe('with access', function (): void {
             ->assertSee('Default context');
     });
 
-    it('creates a context and always includes the global default', function (): void {
+    it('creates a context', function (): void {
         Livewire::test(ManageLocaleContexts::class)
             ->callAction('create', data: [
                 'name' => 'shop',
                 'all_locales' => false,
-                'locales' => ['ka'],
+                'locales' => ['en', 'ka'],
                 'default' => 'ka',
             ])
             ->assertHasNoFormErrors()
@@ -60,6 +68,26 @@ describe('with access', function (): void {
         expect($definition->locales)->toBe(['en', 'ka'])
             ->and($definition->default)->toBe('ka')
             ->and($definition->required)->toBeFalse();
+    });
+
+    it('preselects the global default locale', function (): void {
+        Livewire::test(ManageLocaleContexts::class)
+            ->mountAction('create')
+            ->assertSchemaStateSet(['all_locales' => true, 'locales' => ['en'], 'default' => null]);
+    });
+
+    it('reports the context rules of Localization instead of changing the input', function (): void {
+        // Localization requires the global default in every context.
+        Livewire::test(ManageLocaleContexts::class)
+            ->callAction('create', data: [
+                'name' => 'shop',
+                'all_locales' => false,
+                'locales' => ['ka'],
+            ])
+            ->assertNotified()
+            ->assertActionHalted('create');
+
+        expect(Localization::contexts()->has('shop'))->toBeFalse();
     });
 
     it('creates a context with every active locale', function (): void {
@@ -117,3 +145,102 @@ describe('with access', function (): void {
         expect(Localization::contexts()->has('shop'))->toBeFalse();
     });
 });
+
+describe('authorization', function (): void {
+    it('uses the policy of the context model', function (): void {
+        $this->actingAs($this->user(canManageLocalization: true));
+        resolve(CreateLocaleContext::class)->execute(new CreateLocaleContextData(name: 'shop'));
+
+        Gate::policy(LocaleContext::class, ReadOnlyContextPolicy::class);
+
+        Livewire::test(ManageLocaleContexts::class)
+            ->assertActionHidden('create')
+            ->assertActionHidden(contextAction('edit', 'admin'))
+            ->assertActionHidden(contextAction('delete', 'shop'));
+    });
+
+    it('passes the stored row, or a new instance for a declared context, to the policy', function (): void {
+        $this->actingAs($this->user(canManageLocalization: true));
+        resolve(CreateLocaleContext::class)->execute(new CreateLocaleContextData(name: 'shop', locales: ['en', 'ka'], default: 'ka'));
+
+        Gate::policy(LocaleContext::class, ReadOnlyContextPolicy::class);
+        ReadOnlyContextPolicy::$seen = [];
+
+        Livewire::test(ManageLocaleContexts::class)
+            ->assertActionHidden(contextAction('edit', 'shop'))
+            ->assertActionHidden(contextAction('edit', 'web'));
+
+        expect(ReadOnlyContextPolicy::$seen['shop'])->toBe(['exists' => true, 'default_locale' => 'ka'])
+            ->and(ReadOnlyContextPolicy::$seen['web'])->toBe(['exists' => false, 'default_locale' => null]);
+    });
+
+    it('can be denied by the policy', function (): void {
+        $this->actingAs($this->user(canManageLocalization: true));
+
+        Gate::policy(LocaleContext::class, ReadOnlyContextPolicy::class);
+        ReadOnlyContextPolicy::$viewAny = false;
+
+        try {
+            $this->get('/admin/locale-contexts')->assertForbidden();
+        } finally {
+            ReadOnlyContextPolicy::$viewAny = true;
+        }
+    });
+});
+
+it('loads the contexts in a constant number of queries', function (): void {
+    $this->actingAs($this->user(canManageLocalization: true));
+
+    $queries = function (): int {
+        resolve(LocaleContexts::class)->flush();
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        Livewire::test(ManageLocaleContexts::class);
+
+        DB::disableQueryLog();
+
+        return count(DB::getQueryLog());
+    };
+
+    resolve(CreateLocaleContext::class)->execute(new CreateLocaleContextData(name: 'shop'));
+    $one = $queries();
+
+    foreach (['api', 'mobile', 'partners', 'print'] as $name) {
+        resolve(CreateLocaleContext::class)->execute(new CreateLocaleContextData(name: $name, locales: ['en', 'ru']));
+    }
+
+    resolve(UpdateLocaleContext::class)->execute('admin', new UpdateLocaleContextData(locales: ['en', 'ka']));
+
+    expect($queries())->toBe($one);
+});
+
+final class ReadOnlyContextPolicy extends LocaleContextPolicy
+{
+    public static bool $viewAny = true;
+
+    /** @var array<string, array{exists: bool, default_locale: ?string}> */
+    public static array $seen = [];
+
+    public function viewAny(Authenticatable $user): bool
+    {
+        return self::$viewAny;
+    }
+
+    public function create(Authenticatable $user): bool
+    {
+        return false;
+    }
+
+    public function update(Authenticatable $user, LocaleContext $context): bool
+    {
+        self::$seen[$context->name] = ['exists' => $context->exists, 'default_locale' => $context->default_locale];
+
+        return false;
+    }
+
+    public function delete(Authenticatable $user, LocaleContext $context): bool
+    {
+        return false;
+    }
+}

@@ -6,30 +6,37 @@ namespace Tipi\Localization\Filament;
 
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Routing\Router;
-use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
+use Spatie\LaravelPackageTools\Package;
+use Spatie\LaravelPackageTools\PackageServiceProvider;
 use Tipi\Localization\Filament\Livewire\LocaleSwitcher;
 use Tipi\Localization\Http\Middleware\UseLocaleContext;
 
-final class FilamentLocalizationServiceProvider extends ServiceProvider
+/**
+ * The package has no configuration of its own: everything that belongs
+ * to a panel is configured on FilamentLocalizationPlugin, and storage
+ * (drivers, models, tables, connections) is Localization's.
+ *
+ * Nothing here resolves a Localization service, so requests outside
+ * Filament panels never load or query anything of this package.
+ */
+final class FilamentLocalizationServiceProvider extends PackageServiceProvider
 {
     public const string NAMESPACE = 'tipi-filament-localization';
 
-    public function boot(): void
+    public function configurePackage(Package $package): void
     {
-        $this->loadViewsFrom(__DIR__.'/../resources/views', self::NAMESPACE);
-        $this->loadTranslationsFrom(__DIR__.'/../resources/lang', self::NAMESPACE);
+        // The name is also the view and translation namespace and the
+        // prefix of the publish tags (tipi-filament-localization-views,
+        // tipi-filament-localization-translations).
+        $package
+            ->name(self::NAMESPACE)
+            ->hasViews()
+            ->hasTranslations();
+    }
 
-        if ($this->app->runningInConsole()) {
-            $this->publishes([
-                __DIR__.'/../resources/lang' => $this->app->langPath('vendor/'.self::NAMESPACE),
-            ], self::NAMESPACE.'-translations');
-
-            $this->publishes([
-                __DIR__.'/../resources/views' => resource_path('views/vendor/'.self::NAMESPACE),
-            ], self::NAMESPACE.'-views');
-        }
-
+    public function packageBooted(): void
+    {
         Livewire::component(self::NAMESPACE.'-locale-switcher', LocaleSwitcher::class);
 
         $this->callAfterResolving(Router::class, $this->prioritizeContextMiddleware(...));

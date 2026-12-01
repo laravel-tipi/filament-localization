@@ -17,7 +17,7 @@ return [
     'helpers' => [
         'name' => 'Lowercase letters, digits, "-" and "_". Used in code, for example UseLocaleContext::with(\'shop\').',
         'all_locales' => 'Include every active locale, including locales activated later.',
-        'locales' => 'The global default locale is always included.',
+        'locales' => 'Every context includes the global default locale (:locale).',
         'default' => 'Leave empty to follow the global default locale.',
     ],
     'values' => [

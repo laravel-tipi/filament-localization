@@ -6,6 +6,7 @@ namespace Tipi\Localization\Filament\Actions;
 
 use Filament\Actions\Action;
 use Filament\Support\Icons\Heroicon;
+use Illuminate\Support\Facades\Gate;
 use Tipi\Localization\Actions\CreateLocale;
 use Tipi\Localization\Data\CreateLocaleData;
 use Tipi\Localization\Filament\Resources\Locales\LocaleResource;
@@ -28,11 +29,11 @@ final class CreateLocaleAction extends Action
             ->modalHeading(__('tipi-filament-localization::locales.actions.create.label'))
             ->successNotificationTitle(__('tipi-filament-localization::locales.actions.create.success'))
             ->icon(Heroicon::OutlinedPlus)
-            ->authorize('create', LocaleResource::getModel())
-            ->schema(LocaleForm::create())
-            ->action(fn (array $data) => LocalizationOperation::run(
+            ->authorize(fn (): bool => Gate::allows('create', LocaleResource::getModel()))
+            ->schema(fn (): array => LocaleForm::create())
+            ->action(fn (array $data, CreateLocale $createLocale) => LocalizationOperation::run(
                 $this,
-                fn () => resolve(CreateLocale::class)->execute(CreateLocaleData::fromArray($data)),
+                fn () => $createLocale->execute(CreateLocaleData::fromArray($data)),
             ));
     }
 }

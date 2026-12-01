@@ -13,8 +13,10 @@ use Tipi\Localization\Rules\LocaleRules;
 use Tipi\Support\Enums\TextDirection;
 
 /**
- * Locale form fields, validated with the core LocaleRules so errors
- * appear on the fields. The core DTOs and actions validate again.
+ * Locale form fields, validated with Localization's LocaleRules so errors
+ * appear on the fields. Localization's DTOs and actions validate again.
+ *
+ * @internal
  */
 final class LocaleForm
 {

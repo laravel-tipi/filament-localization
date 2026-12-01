@@ -29,9 +29,9 @@ final class MakeLocaleDefaultAction extends Action
             ->authorize('makeDefault')
             ->visible(fn (Locale $record): bool => $record->canBeMadeDefault())
             ->requiresConfirmation()
-            ->action(fn (Locale $record) => LocalizationOperation::run(
+            ->action(fn (Locale $record, MakeLocaleDefault $makeLocaleDefault) => LocalizationOperation::run(
                 $this,
-                fn () => resolve(MakeLocaleDefault::class)->execute($record->code),
+                fn () => $makeLocaleDefault->execute($record->code),
             ));
     }
 }

@@ -28,9 +28,9 @@ final class ActivateLocaleAction extends Action
             ->icon(Heroicon::OutlinedCheckCircle)
             ->authorize('activate')
             ->visible(fn (Locale $record): bool => $record->canBeActivated())
-            ->action(fn (Locale $record) => LocalizationOperation::run(
+            ->action(fn (Locale $record, ActivateLocale $activateLocale) => LocalizationOperation::run(
                 $this,
-                fn () => resolve(ActivateLocale::class)->execute($record->code),
+                fn () => $activateLocale->execute($record->code),
             ));
     }
 }

@@ -29,9 +29,9 @@ final class DeleteLocaleAction extends Action
             ->authorize('delete')
             ->visible(fn (Locale $record): bool => $record->canBeDeleted())
             ->requiresConfirmation()
-            ->action(fn (Locale $record) => LocalizationOperation::run(
+            ->action(fn (Locale $record, DeleteLocale $deleteLocale) => LocalizationOperation::run(
                 $this,
-                fn () => resolve(DeleteLocale::class)->execute($record->code),
+                fn () => $deleteLocale->execute($record->code),
             ));
     }
 }

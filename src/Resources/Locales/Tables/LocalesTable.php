@@ -15,6 +15,9 @@ use Tipi\Localization\Filament\Actions\EditLocaleAction;
 use Tipi\Localization\Filament\Actions\MakeLocaleDefaultAction;
 use Tipi\Localization\Models\Locale;
 
+/**
+ * @internal
+ */
 final class LocalesTable
 {
     public static function configure(Table $table): Table
@@ -22,7 +25,8 @@ final class LocalesTable
         return $table
             // Display order, as used everywhere else (switchers, contexts).
             ->defaultSort(fn (Builder $query): Builder => $query->ordered())
-            // Persisted by ListLocales::reorderTable() through ReorderLocales.
+            // Persisted by ListLocales::reorderTable() through ReorderLocales
+            // (authorized by the policy's "reorder" ability).
             ->reorderable('position')
             ->columns([
                 TextColumn::make('name')

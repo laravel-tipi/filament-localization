@@ -28,7 +28,7 @@ final class EditLocaleAction extends Action
             ->successNotificationTitle(__('tipi-filament-localization::locales.actions.edit.success'))
             ->icon(Heroicon::OutlinedPencilSquare)
             ->authorize('update')
-            ->schema(LocaleForm::edit())
+            ->schema(fn (): array => LocaleForm::edit())
             ->fillForm(fn (Locale $record): array => [
                 'code' => $record->code,
                 'name' => $record->name,
@@ -37,9 +37,9 @@ final class EditLocaleAction extends Action
                 'country_code' => $record->country_code,
                 'text_direction' => $record->text_direction->value,
             ])
-            ->action(fn (Locale $record, array $data) => LocalizationOperation::run(
+            ->action(fn (Locale $record, array $data, UpdateLocale $updateLocale) => LocalizationOperation::run(
                 $this,
-                fn () => resolve(UpdateLocale::class)->execute($record->code, UpdateLocaleData::fromArray($data)),
+                fn () => $updateLocale->execute($record->code, UpdateLocaleData::fromArray($data)),
             ));
     }
 }

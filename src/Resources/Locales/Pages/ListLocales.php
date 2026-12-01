@@ -34,7 +34,7 @@ final class ListLocales extends ListRecords
     }
 
     /**
-     * The display order is owned by the core package: write it through
+     * The display order is owned by Localization: write it through
      * ReorderLocales instead of updating the position column directly.
      * Codes that are not listed (for example on a filtered tab) keep their
      * relative order after the listed ones.

@@ -5,13 +5,17 @@ declare(strict_types=1);
 use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Livewire\Livewire;
+use Tipi\Localization\Actions\CreateLocale;
 use Tipi\Localization\Actions\DeactivateLocale;
 use Tipi\Localization\Actions\UpdateLocaleContext;
+use Tipi\Localization\Data\CreateLocaleData;
 use Tipi\Localization\Data\UpdateLocaleContextData;
 use Tipi\Localization\Facades\Localization;
+use Tipi\Localization\Filament\Actions\DeleteLocaleAction;
 use Tipi\Localization\Filament\Resources\Locales\LocaleResource;
 use Tipi\Localization\Filament\Resources\Locales\Pages\ListLocales;
 use Tipi\Localization\Models\Locale;
@@ -40,6 +44,20 @@ describe('access', function (): void {
     it('requires the manage-localization ability', function (): void {
         $this->actingAs($this->user())->get('/admin/locales')->assertForbidden();
         $this->actingAs($this->user(canManageLocalization: true))->get('/admin/locales')->assertOk();
+    });
+
+    it('is not globally searchable', function (): void {
+        $this->actingAs($this->user(canManageLocalization: true));
+
+        expect(LocaleResource::canGloballySearch())->toBeFalse();
+    });
+
+    it('lets the application replace the policy', function (): void {
+        $this->actingAs($this->user(canManageLocalization: true));
+
+        Gate::policy(Locale::class, ViewDeniedPolicy::class);
+
+        $this->get('/admin/locales')->assertForbidden();
     });
 
     it('lets the application replace the ability check', function (): void {
@@ -268,6 +286,48 @@ describe('state actions', function (): void {
     });
 
 });
+
+it('lets the application configure the actions', function (): void {
+    $this->actingAs($this->user(canManageLocalization: true));
+    resolve(DeactivateLocale::class)->execute('ru');
+
+    DeleteLocaleAction::configureUsing(
+        fn (DeleteLocaleAction $action) => $action->label('Remove'),
+        during: fn () => Livewire::test(ListLocales::class)
+            ->assertActionHasLabel(TestAction::make('delete_locale')->table(locale('ru')), 'Remove'),
+    );
+});
+
+it('lists locales in a constant number of queries', function (): void {
+    $this->actingAs($this->user(canManageLocalization: true));
+
+    $queries = function (): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+
+        Livewire::test(ListLocales::class);
+
+        DB::disableQueryLog();
+
+        return count(DB::getQueryLog());
+    };
+
+    $three = $queries();
+
+    foreach (['de' => 'Deutsch', 'fr' => 'Français', 'es' => 'Español', 'it' => 'Italiano'] as $code => $name) {
+        resolve(CreateLocale::class)->execute(new CreateLocaleData(code: $code, name: $name, nativeName: $name, active: $code !== 'it'));
+    }
+
+    expect($queries())->toBe($three);
+});
+
+final class ViewDeniedPolicy extends LocalePolicy
+{
+    public function viewAny(Authenticatable $user): bool
+    {
+        return false;
+    }
+}
 
 final class ReorderDeniedPolicy extends LocalePolicy
 {

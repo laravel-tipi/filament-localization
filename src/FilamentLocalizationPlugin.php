@@ -11,10 +11,9 @@ use Filament\Panel;
 use Filament\Support\Concerns\EvaluatesClosures;
 use Filament\View\PanelsRenderHook;
 use Illuminate\Contracts\View\View;
-use Tipi\Localization\Config\LocalizationConfig;
-use Tipi\Localization\Enums\StorageDriver;
 use Tipi\Localization\Filament\Pages\ManageLocaleContexts;
 use Tipi\Localization\Filament\Resources\Locales\LocaleResource;
+use Tipi\Localization\Filament\Support\LocalizationStorage;
 use Tipi\Localization\Http\Middleware\UseLocaleContext;
 use UnitEnum;
 
@@ -25,8 +24,12 @@ use UnitEnum;
  *   with the visitor's remembered or negotiated locale;
  * - the locale switcher offers the context's locales and remembers the
  *   choice for that context;
- * - locale and context management UIs are registered when the core
- *   package stores them in the database.
+ * - the locale and context management UIs are registered, and offered
+ *   when Localization stores locales or contexts in the database.
+ *
+ * Every option belongs to the panel, so panels configure it
+ * independently. Registering the plugin reads nothing of Localization:
+ * Filament registers plugins on every request and console command.
  */
 final class FilamentLocalizationPlugin implements Plugin
 {
@@ -84,8 +87,8 @@ final class FilamentLocalizationPlugin implements Plugin
     }
 
     /**
-     * The locale context the panel runs in. Defaults to the core
-     * package's default context (config "default_context").
+     * The locale context the panel runs in. Defaults to Localization's
+     * default context (tipi.localization.contexts.default).
      */
     public function context(?string $context): static
     {
@@ -96,7 +99,7 @@ final class FilamentLocalizationPlugin implements Plugin
 
     public function getContext(): string
     {
-        return $this->context ?? resolve(LocalizationConfig::class)->defaultContext;
+        return $this->context ?? LocalizationStorage::defaultContext();
     }
 
     public function switcher(bool $condition = true): static
@@ -136,8 +139,10 @@ final class FilamentLocalizationPlugin implements Plugin
     }
 
     /**
-     * Register the locale and context management UIs (when their core
-     * driver is "database"). Disable on panels that should only switch.
+     * Register the locale and context management UIs. Each is available
+     * when Localization stores its records in the database ("database"
+     * locales or contexts driver). Disable on panels that should only
+     * switch locales.
      */
     public function management(bool $condition = true): static
     {
@@ -201,13 +206,13 @@ final class FilamentLocalizationPlugin implements Plugin
             );
         }
 
-        $config = resolve(LocalizationConfig::class);
-
-        if ($this->hasLocaleManagement && $config->localesDriver === StorageDriver::Database) {
+        // Registered whatever the storage driver: each checks the driver
+        // when it is accessed, so registering reads no configuration.
+        if ($this->hasLocaleManagement) {
             $panel->resources([LocaleResource::class]);
         }
 
-        if ($this->hasContextManagement && $config->contextsDriver === StorageDriver::Database) {
+        if ($this->hasContextManagement) {
             $panel->pages([ManageLocaleContexts::class]);
         }
     }

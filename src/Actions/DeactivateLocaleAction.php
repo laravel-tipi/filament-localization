@@ -29,9 +29,9 @@ final class DeactivateLocaleAction extends Action
             ->authorize('deactivate')
             ->visible(fn (Locale $record): bool => $record->canBeDeactivated())
             ->requiresConfirmation()
-            ->action(fn (Locale $record) => LocalizationOperation::run(
+            ->action(fn (Locale $record, DeactivateLocale $deactivateLocale) => LocalizationOperation::run(
                 $this,
-                fn () => resolve(DeactivateLocale::class)->execute($record->code),
+                fn () => $deactivateLocale->execute($record->code),
             ));
     }
 }
