@@ -17,8 +17,8 @@ use Tipi\Support\Locale;
 /**
  * Locale context form fields, validated with Localization's
  * LocaleContextRules so errors appear on the fields. The context
- * invariants (the global default belongs to every context, the default
- * is an active member, ...) are Localization's: its actions enforce them
+ * invariants (a context without the global default names its own
+ * default, the default is an active member, ...) are Localization's: its actions enforce them
  * and their messages are shown as notifications.
  *
  * @internal
